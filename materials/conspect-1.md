@@ -1,3 +1,130 @@
+### **ORM**
+
+ExpressionWrapper - обёртка для ORM-выражений, позволяющая явно указать тип возвращаемого значения (output_field) для сложных выражений, использовать арифметику и функции в annotate, filter, update. Это способ подсказать Django тип результата сложного выражения для безопасного использования в ORM-запросе. Использовать при арифметике над полями; в выражениях, где Django не угадывает тип результата; при работе с датами и интервалами; сложные формулы в annotate и update
+
+```Python
+from django.db.models import ExpressionWrapper, F, FloatField
+
+ExpressionWrapper(
+  F('price') * F('quantity'),
+  output_field=FloatField()
+)
+```
+
+Подсчёт общей стоимости
+
+```Python
+from django.db.models import F, ExpressionWrapper, FloatField
+
+products = Product.objects.annotate(
+  total=ExpressionWrapper(
+    F('price') * F('quantity'),
+    output_field=FloatField()
+  )
+)
+```
+
+Подсчёт количества постов с тегом "Новости"
+
+```Python
+Post.objects.filter(tags__name="новости").count()
+```
+
+Подсчёт количества постов с текстом более 200 символов
+
+```Python
+Post.objects.aggregate(
+  long_posts=Sum(
+    Case(
+      When(text__length__gt=200, then=Value(1)),
+      default=Value(0),
+      output_field=IntegerField()
+    )
+  )
+)
+```
+
+Метод aggregate используется для выполнения агрегатных функций (Count, Sum, Avg, Max, Min) над всем QuerySet, а не по каждому объекту, как annotate.
+
+annotate добавляет данные к каждому объекту и возвращает QS, aggregate сводит данные по всем объектам и возвращает dict.
+
+aggretate агрегирует данные по всему набору (QS), annotate добавляет данные к каждому объекту (QS)
+
+**Назначить категорию постам в зависимости от длины текста:**
+
+```Python
+posts = Post.objects.annotate(
+  text_length=Length('text'),
+  category=Case(
+    When(text_length__lt=50, then=Value('короткий')),
+    When(text_length__gt=200, then=Value('длинный')),
+    When(text_length__gte=50, then=Value('средний')),
+    default=Value('неопределено'),
+    output_field=CharField()
+  )
+)
+```
+
+**Средняя длина текста всех постов + максимальный ID + сумма всех просмотров**
+
+```Python
+from django.db.models import Avg, Max, Sum
+from django.db.models.functions import Length
+
+Post.objects.annotate(length=Length('text')).aggregate(avg_length=Avg('length'))
+
+Post.objects.aggregate(max_id=Max('id'))
+
+Post.objects.aggregate(total_views=Sum('views'))
+```
+
+**Количество постов со словом "важно":**
+
+```Python
+from django.db.models import Sum, Case, When, IntegerField
+
+Post.objects.aggregate(
+  important_count=Sum(
+    Case(
+      When(text__icontains="Важно", then=Value(1)),
+      default=Value(0),
+      output_field=IntegerField()
+    )
+  )
+)
+```
+
+##### **Условный подсчёт**
+
+```Python
+from django.db.models import IntegerField
+
+Post.objects.annotate(
+  important=Case(
+    When(text__icontains='важно', then=Value(1)),
+    default=Value(0),
+    output_field=IntegerField()
+  )
+)
+```
+
+##### **Добавить статус посту по длине текста**
+
+```Python
+from django.db.models import Case, When, Value, CharField
+from django.db.models.functions import Length
+
+Post.objects.annotate(
+  text_length=Length('text'),
+  status=Case(
+    When(text_length__gt=100, then=Value('длинный')),
+    When(text_length__gt=0, then=Value('короткий')),
+    default=Value('пустой'),
+    output_field=CharField()  # тип выходного значения
+  )
+)
+```
+
 ### **delete()**
 
 Метод delete у объекта модели позволяет удалить одну конкретную запись из БД
