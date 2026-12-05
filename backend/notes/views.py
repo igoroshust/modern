@@ -1,9 +1,51 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
-from django.http import HttpResponse
+from django.http import HttpResponse, HttpResponseRedirect
+
+from django.contrib.auth import login, logout
+from django.contrib.auth.models import User
+from django.contrib.auth.forms import AuthenticationForm
 
 from .models import Note
-from .forms import NoteForm
+from .forms import NoteForm, RegisterForm
+
+
+# Регистрация
+def register_view(request):
+    if request.method == "POST":
+        form = RegisterForm(request.POST)
+        
+        if form.is_valid():
+            user = User.objects.create_user(
+                username=form.cleaned_data["username"],
+                email=form.cleaned_data["email"],
+                password=form.cleaned_data["password"],
+            )
+            login(request, user)  # авторизация после регистрации
+            return redirect("notes_list")
+        
+    else:
+        form = RegisterForm()
+    return render(request, "users/register.html", {"form": form})
+    
+    
+# Авторизация
+def login_view(request):
+    if request.method == "POST":
+        form = AuthenticationForm(request, data=request.POST)
+        if form.is_valid():
+            user = form.get_user()
+            login(request, user)
+            return redirect("notes_list")
+    else:
+        form = AuthenticationForm()
+    return render(request, "users/login.html", {"form": form})
+
+
+# Выход из системы
+def logout_view(request):
+    logout(request)
+    return redirect("notes_list")
 
 
 
