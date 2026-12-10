@@ -6,6 +6,8 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import AuthenticationForm
 
+from django.db.models import Q
+
 from .models import Note
 from .forms import NoteForm, RegisterForm
 
@@ -90,7 +92,13 @@ def note_edit(request, note_id):
 # Список всех заметок
 def notes_list(request):
     notes = Note.objects.all()
-    return render(request, 'notes/index.html', {'notes': notes})  # render возвращает HTML-шаблон с данными
+    
+    q = request.GET.get("q", "").strip()  # ?q=django
+    if q:
+        notes = notes.filter(Q(title__icontains=q) | Q(body__icontains=q))
+        
+    notes = notes.order_by("-created_at")  # стабильный порядок для пагинации
+    return render(request, "notes/index.html", {"notes": notes})
 
     # html = '<h1>Список заметок</h1>'
     # for note in notes:
