@@ -9,6 +9,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import Q
 
 from .models import Note
+from .filters import filter_notes
 from .forms import NoteForm, RegisterForm
 
 
@@ -16,7 +17,7 @@ from .forms import NoteForm, RegisterForm
 def register_view(request):
     if request.method == "POST":
         form = RegisterForm(request.POST)
-        
+
         if form.is_valid():
             user = User.objects.create_user(
                 username=form.cleaned_data["username"],
@@ -25,12 +26,12 @@ def register_view(request):
             )
             login(request, user)  # авторизация после регистрации
             return redirect("notes_list")
-        
+
     else:
         form = RegisterForm()
     return render(request, "users/register.html", {"form": form})
-    
-    
+
+
 # Авторизация
 def login_view(request):
     if request.method == "POST":
@@ -50,65 +51,98 @@ def logout_view(request):
     return redirect("notes_list")
 
 
-
 # Удаление
 @require_http_methods(["GET", "POST"])  # защита: разрешён только GET, POST
 def note_delete(request, note_id):
     note = get_object_or_404(Note, pk=note_id)
 
-    if request.method == 'POST':
+    if request.method == "POST":
         note.delete()
-        return redirect('notes_list')
-    
-    return render(request, 'notes/confirm_delete.html', {'note': note})
+        return redirect("notes_list")
+
+    return render(request, "notes/confirm_delete.html", {"note": note})
 
 
 # Создание записи
 def note_create(request):
-    if request.method == 'POST':
+    if request.method == "POST":
         form = NoteForm(request.POST)
         if form.is_valid():  # Валидация данных
             form.save()
-            return redirect('notes_list')  # Редирект после сохранения
+            return redirect("notes_list")  # Редирект после сохранения
     else:
         form = NoteForm()
-    return render(request, 'notes/form.html', {'form': form, 'title': 'Создать заметку'})
+    return render(
+        request, "notes/form.html", {"form": form, "title": "Создать заметку"}
+    )
+
 
 # Редактирование записи
 def note_edit(request, note_id):
     note = get_object_or_404(Note, pk=note_id)
-    if request.method == 'POST':
+    if request.method == "POST":
         # Связываем форму с объектом
-        form = NoteForm(request.POST, instance=note)  # instance=note - форма заполняется текущими данными
+        form = NoteForm(
+            request.POST, instance=note
+        )  # instance=note - форма заполняется текущими данными
         if form.is_valid():  # self.is_bound and not self.errors
             form.save()  # UPDATE в БД по note.id
-            return redirect('note_detail', note_id=note.id)
+            return redirect("note_detail", note_id=note.id)
     else:
         # Для GET-запроса форма заполняется текущими значениями note
         form = NoteForm(instance=note)
-    return render(request, 'notes/form.html', {'form': form, 'title': 'Редактирование записи'})
-        
+    return render(
+        request, "notes/form.html", {"form": form, "title": "Редактирование записи"}
+    )
+
+
+SORT_MAP = {
+    "new": "-created_at",
+    "old": "created_at",
+    "title": "title",
+}
 
 # Список всех заметок
 def notes_list(request):
-    notes = Note.objects.all()
+    qs = filter_notes(Note.objects.all(), request.GET)
+    ordering = SORT_MAP.get(request.GET.get("sort"), "-created_at")  # неизвестное -> дефолт
+    return render(request, "notes/index.html", {"notes": qs.order_by(ordering)})
     
-    q = request.GET.get("q", "").strip()  # ?q=django
-    if q:
-        notes = notes.filter(Q(title__icontains=q) | Q(body__icontains=q))
-        
-    notes = notes.order_by("-created_at")  # стабильный порядок для пагинации
-    return render(request, "notes/index.html", {"notes": notes})
+    
+# def notes_list(request):
+#     notes = Note.objects.all()
 
-    # html = '<h1>Список заметок</h1>'
-    # for note in notes:
-    #     html += f"<p><a href='/notes/{note.id}'>{note.title}</a></p>"
-    # return HttpResponse(html)
+#     q = request.GET.get("q", "").strip()  # ?q=django
+#     if q:
+#         notes = (
+#             notes.annotate(
+#                 relevance=Case(
+#                     When(title__icontains=q, then=Value(2)),  # Заголовок (вес 2)
+#                     When(body__icontains=q, then=Value(1)),  # Тело (вес 1)
+#                     default=Value(0),
+#                     output_field=IntegerField(),
+#                 )
+#             )
+#             .filter(relevance__gt=0)
+#             .order_by("-relevance", "-created_at")
+#         )
+
+#     notes = notes.order_by("-created_at")  # стабильный порядок для пагинации
+#     return render(request, "notes/index.html", {"notes": notes, "q": q})
+
+#     # html = '<h1>Список заметок</h1>'
+#     # for note in notes:
+#     #     html += f"<p><a href='/notes/{note.id}'>{note.title}</a></p>"
+#     # return HttpResponse(html)
 
 
 # Детальная страница одной заметки
 def note_detail(request, note_id):
-    note = get_object_or_404(Note, pk=note_id)  # получаем заметку по ID или возвращаем 404 (аналог Model.objects.get(...), но с обработкой ошибок)
-    return render(request, 'notes/detail.html', {'note': note})  # render возвращает HTML-шаблон с данными
+    note = get_object_or_404(
+        Note, pk=note_id
+    )  # получаем заметку по ID или возвращаем 404 (аналог Model.objects.get(...), но с обработкой ошибок)
+    return render(
+        request, "notes/detail.html", {"note": note}
+    )  # render возвращает HTML-шаблон с данными
 
     # return HttpResponse(f"<h1>{note.title}</h1><p>{note.body}</p>")  # Возвращаем обычный HTML как текст
