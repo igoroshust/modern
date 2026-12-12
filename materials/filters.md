@@ -1,4 +1,5 @@
-# **1) Простой фильтр**
+
+### **1) Простой фильтр**
 
 * Представление
 
@@ -48,8 +49,6 @@ def notes_list(request):
 {% endblock content %}
 ```
 
-
-
 # **2) Простой поиск через фильтры**
 
 filters.py
@@ -95,4 +94,77 @@ def notes_list(request):
   qs = filter_notes(Note.objects.all(), request.GET)
   ordering = SORT_MAP.get(request.GET.get("sort"), "-created_at")  # неизвестное -> дефолт
   return render(request, "notes/index.html", {"notes": qs.order_by(ordering)})
+```
+
+
+### **3) Фильтр с помощью NoteFilterForm**
+
+1. forms.py
+
+```Python
+from django.db.models import Q
+from django import forms
+
+
+class NoteFilterForm(forms.Form):
+  q = forms.CharField(required=False, label="Поиск")
+  date_from = forms.DateField(
+    required=False,
+    label="С даты",
+    widget=forms.DateInput(attrs={"type": "date"})
+  )
+  date_to = forms.DateField(
+    required=False,
+    label="По дате",
+    widget=forms.DateInput(attrs={"type": "date"})
+  )
+
+  def filter_qs(self, qs):
+	q = self.cleaned_data.get("q")
+  
+    if q:
+      qs = qs.filter(Q(title__icontains=q) | Q(body__icontains=q))
+
+    if self.cleaned_data.get("date_from"):
+      qs = qs.filter(created_at__date__gte=self.cleaned_data["date_from"])
+
+    if self.cleaned_data.get("date_to"):
+      qs = qs.filter(created_at__date__lte=self.cleaned_data["date_to"])
+
+	return qs
+```
+
+2. views.py
+
+```Python
+from notes.filters import NoteFilterForm
+
+def notes_list(self, request):
+  form = NoteFilterForm(request.GET)
+  notes = Note.objects.all()
+  
+  if form.is_valid():
+  	notes = form.filter_qs(notes)
+  
+  return render(request, "notes/index.html", {"notes": notes, "form": form})
+```
+
+3. index.html
+
+```HTML
+<form method="get" class="row g-2 mb-3">
+  {% for field in form %}
+  	<div class="col-auto">
+  		{{ field.label_tag }} <!-- <label for="id_date_from">С даты</label> -->
+  		{{ field }} <!-- input type="text/date" name="q/date_from" -->
+    </div>
+  {% endfor %}
+
+  <div class="col-auto">
+    <button class="btn btn-primary">Применить</button>
+  	{% if request.GET %}
+  	<a href="{% url 'notes_list' %}">Сбросить</a>
+    {% endif %}
+  </div>
+</form>
 ```

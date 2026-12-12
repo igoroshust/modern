@@ -2,7 +2,7 @@
 
 {% block content %}
 
-<form method="get" class="mb-3 d-flex gap-2">
+<!-- <form method="get" class="mb-3 d-flex gap-2">
     <input 
         type="search" 
         name="q" 
@@ -13,6 +13,19 @@
     {% if request.GET.q %}
     <a href="{% url 'notes_list' %}" class="btn btn-outline-secondary">Сбросить</a>
     {% endif %}
+</form> -->
+
+<form method="get" class="row g-2 mb-3">
+    {% for field in form %}
+        <div class="col-auto">
+            {{ field.label_tag }}  <!-- <label for="id_date_from">С даты</label> -->
+            {{ field }}  <!-- input type="text/date" name="q/date_from" -->
+        </div>
+    {% endfor %}
+    <div class="col-auto">
+        <button class="btn btn-primary">Применить</button>
+        {% if request.GET %}<a href="{% url 'notes_list' %}" class="btn btn-outline-secondary">Сбросить</a>{% endif %}
+    </div>
 </form>
 
 {% if notes %}

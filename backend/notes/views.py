@@ -10,7 +10,7 @@ from django.db.models import Q
 
 from .models import Note
 from .filters import filter_notes
-from .forms import NoteForm, RegisterForm
+from .forms import NoteForm, RegisterForm, NoteFilterForm
 
 
 # Регистрация
@@ -95,18 +95,24 @@ def note_edit(request, note_id):
         request, "notes/form.html", {"form": form, "title": "Редактирование записи"}
     )
 
-
-SORT_MAP = {
-    "new": "-created_at",
-    "old": "created_at",
-    "title": "title",
-}
-
-# Список всех заметок
 def notes_list(request):
-    qs = filter_notes(Note.objects.all(), request.GET)
-    ordering = SORT_MAP.get(request.GET.get("sort"), "-created_at")  # неизвестное -> дефолт
-    return render(request, "notes/index.html", {"notes": qs.order_by(ordering)})
+    form = NoteFilterForm(request.GET)
+    notes = Note.objects.all()
+    if form.is_valid():
+        notes = form.filter_qs(notes)
+    return render(request, "notes/index.html", {"notes": notes, "form": form})
+
+
+# SORT_MAP = {
+#     "new": "-created_at",
+#     "old": "created_at",
+#     "title": "title",
+# }
+# # Список всех заметок
+# def notes_list(request):
+#     qs = filter_notes(Note.objects.all(), request.GET)
+#     ordering = SORT_MAP.get(request.GET.get("sort"), "-created_at")  # неизвестное -> дефолт
+#     return render(request, "notes/index.html", {"notes": qs.order_by(ordering)})
     
     
 # def notes_list(request):
