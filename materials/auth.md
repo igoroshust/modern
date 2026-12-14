@@ -11,8 +11,8 @@ class NoteForm(forms.ModelForm):
     class Meta:
         model = Note
         fields = ['title', 'body']
-    
-    
+  
+  
 class RegisterForm(forms.ModelForm):
     """Регистрация"""
   
@@ -22,7 +22,7 @@ class RegisterForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ("username", "email", "password")
-    
+  
     def clean_email(self):
         email = self.cleaned_data.get("email")
         if User.objects.filter(email=email).exists():
@@ -33,7 +33,7 @@ class RegisterForm(forms.ModelForm):
         cleaned_data = super().clean()
         password = cleaned_data.get("password")
         password_confirm = cleaned_data.get("password_confirm")
-    
+  
         if password and password_confirm and password != password_confirm:
             raise forms.ValidationError("Пароли не совпадают")
         return cleaned_data
@@ -52,7 +52,7 @@ from .forms import NoteForm, RegisterForm
 def register_view(request):
     if request.method == "POST":
         form = RegisterForm(request.POST)
-    
+  
         if form.is_valid():
             user = User.objects.create_user(
                 username=form.cleaned_data["username"],
@@ -61,7 +61,7 @@ def register_view(request):
             )
             login(request, user)  # авторизация после регистрации
             return redirect("notes_list")
-    
+  
     else:
         form = RegisterForm()
     return render(request, "users/register.html", {"form": form})

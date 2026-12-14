@@ -8,8 +8,8 @@ from django.contrib.auth.forms import AuthenticationForm
 
 from django.db.models import Q
 
-from .models import Note
-from .filters import filter_notes
+from .models import Note, Book
+from .filters import filter_notes, BookFilter
 from .forms import NoteForm, RegisterForm, NoteFilterForm
 
 
@@ -94,6 +94,11 @@ def note_edit(request, note_id):
     return render(
         request, "notes/form.html", {"form": form, "title": "Редактирование записи"}
     )
+
+def books_list(request):
+    f = BookFilter(request.GET, queryset=Book.objects.select_related("author"))
+    return render(request, "books/index.html", {"filter": f, "books": f.qs})
+
 
 def notes_list(request):
     form = NoteFilterForm(request.GET)

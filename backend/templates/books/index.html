@@ -1,0 +1,12 @@
+<form method="get" class="row g-2 mb-3">
+    {{ filter.form.as_div }}
+    <div class="col-auto">
+        <button class="btn btn-primary">Применить</button>
+        {% if request.GET %}
+            {% for book in books %}
+                <p>{{ book.title }}</p>
+            {% endfor %}
+            <a href="{% url 'books_list' %}" class="btn btn-outline-secondary">Сбросить</a>
+        {% endif %}
+    </div>
+</form>

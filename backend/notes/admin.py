@@ -16,6 +16,6 @@ class AuthorAdmin(admin.ModelAdmin):
 
 @admin.register(Book)
 class BookAdmin(admin.ModelAdmin):
-    list_display = ('author', 'rating', 'is_published')  # колонки таблицы
-    list_filter = ('author',)  # боковые фильтры
-    search_fields = ('author', 'rating')  # поле поиска по указанным полям
+    list_display = ('title', 'author', 'rating', 'is_published')  # колонки таблицы
+    list_filter = ('title', 'author',)  # боковые фильтры
+    search_fields = ('title', 'author', 'rating')  # поле поиска по указанным полям
