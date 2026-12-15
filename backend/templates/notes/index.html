@@ -42,4 +42,14 @@
 
 <a href="{% url 'note_create' %}" class="btn btn-success mb-3">➕ Добавить заметку</a>
 
+<br><br>
+
+{% if page_obj.has_previous %}
+    <a href="{% querystring page=page_obj.previous_page_number %}">← Назад</a>
+{% endif %}
+<span>Стр. {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}
+    <a href="{% querystring page=page_obj.next_page_number %}">Вперёд →</a>
+{% endif %}
+
 {% endblock content %}

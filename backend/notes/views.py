@@ -1,5 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
+from django.views.generic import ListView
+from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseRedirect
 
 from django.contrib.auth import login, logout
@@ -12,6 +14,37 @@ from .models import Note, Book
 from .filters import filter_notes, BookFilter
 from .forms import NoteForm, RegisterForm, NoteFilterForm
 
+
+class NoteListView(ListView):
+    model = Note
+    template_name = "notes/index.html"
+    context_object_name = "notes"
+    paginate_by = 10
+    
+    SORT_MAP = {"new": "-created_at", "old": "created_at", "title": "title"}
+    
+    def setup(self, request, *args, **kwargs):
+        """Вызывается первым при обработке запроса (до проверки прав/qs/рендеринга)"""
+        super().setup(request, *args, **kwargs)
+        self.filter_form = NoteFilterForm(request.GET)
+        
+    def get_queryset(self):
+        """Список объектов, передаваемых на страницу"""
+        qs = super().get_queryset()
+        if self.filter_form.is_valid():
+            qs = self.filter_form.filter_qs(qs)
+        return qs.order_by("-created_at")
+
+    def get_ordering(self):
+        """Строка сортировки qs"""
+        # ListView применяет данный код поверх get_queryset()
+        return self.SORT_MAP.get(self.request.GET.get("sort"), "-created_at")
+    
+    def get_context_data(self, **kwargs):
+        """Финальный метод перед рендерингом: собирает словарь, передаваемый в шаблон"""
+        ctx = super().get_context_data(**kwargs)
+        ctx["form"] = self.filter_form
+        return ctx
 
 # Регистрация
 def register_view(request):
@@ -100,12 +133,17 @@ def books_list(request):
     return render(request, "books/index.html", {"filter": f, "books": f.qs})
 
 
+# def notes_list(request):
+#     form = NoteFilterForm(request.GET)
+#     notes = Note.objects.all()
+#     if form.is_valid():
+#         notes = form.filter_qs(notes)
+#     return render(request, "notes/index.html", {"notes": notes, "form": form})
+
 def notes_list(request):
-    form = NoteFilterForm(request.GET)
-    notes = Note.objects.all()
-    if form.is_valid():
-        notes = form.filter_qs(notes)
-    return render(request, "notes/index.html", {"notes": notes, "form": form})
+    qs = filter_notes(Note.objects.all(), request.GET).order_by("-created_at")
+    page_obj = Paginator(qs, 10).get_page(request.GET.get("page"))
+    return render(request, "notes/index.html", {"page_obj": page_obj, "notes": page_obj})
 
 
 # SORT_MAP = {

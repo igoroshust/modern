@@ -167,7 +167,6 @@ def notes_list(self, request):
 </form>
 ```
 
-
 ### **4) Промышленный фильтр (django_filters)**
 
 Установка: `pip install django-filter`
@@ -256,4 +255,115 @@ urlpatterns = [
         {% endif %}
     </div>
 </form>
+```
+
+
+
+### **5) CBV-вариант с фильтром / сортировкой / пагинацией**
+
+1. views.py
+
+```Python
+class NoteListView(ListView):
+    model = Note
+    template_name = "notes/index.html"
+    context_object_name = "notes"
+    paginate_by = 10
+  
+    SORT_MAP = {"new": "-created_at", "old": "created_at", "title": "title"}
+  
+    def setup(self, request, *args, **kwargs):
+        """Вызывается первым при обработке запроса (до проверки прав/qs/рендеринга)"""
+        super().setup(request, *args, **kwargs)
+        self.filter_form = NoteFilterForm(request.GET)
+  
+    def get_queryset(self):
+        """Список объектов, передаваемых на страницу"""
+        qs = super().get_queryset()
+        if self.filter_form.is_valid():
+            qs = self.filter_form.filter_qs(qs)
+        return qs.order_by("-created_at")
+
+    def get_ordering(self):
+        """Строка сортировки qs"""
+        # ListView применяет данный код поверх get_queryset()
+        return self.SORT_MAP.get(self.request.GET.get("sort"), "-created_at")
+  
+    def get_context_data(self, **kwargs):
+        """Финальный метод перед рендерингом: собирает словарь, передаваемый в шаблон"""
+        ctx = super().get_context_data(**kwargs)
+        ctx["form"] = self.filter_form
+        return ctx
+```
+
+Порядок выполнения при одном GET-запросе:
+
+1. `setup` - сохранить request, построить форму
+2. диспетчеризация вызовет `get()` -> внутри проверка прав
+3. `get_queryset()` - фильтрация объектов
+4. `get_ordering()` - сортировка qs
+5. Пагинация нумерует список по страницам
+6. `get_context_data()` - собирает всё в контекст шаблона
+7. Рендеринг шаблона
+
+2. urls.py
+
+```Python
+path('', views.NoteListView.as_view(), name='notes_list'),
+```
+
+3. templates/notes/index.html
+
+```HTML
+<form method="get" class="mb-3 d-flex gap-2">
+	<input
+		type="search"
+		name="q"
+		value="{{ request.GET.q }}"
+		class="form-control"
+		placeholder="Поиск по заголовку и тексту"
+    >
+
+  	<button class="btn btn-primary">Найти</button>
+  
+  	{% if request.GET.q %}
+  		<a href="{% url 'notes_list' %}" class="btn btn-outline-secondary">Сбросить</a>
+  	{% endif %}
+</form>
+
+
+{% if notes %}
+<ul class="list-group">
+    {% for note in notes %}
+    <li class="list-group-item">
+        <a href="{% url 'note_detail' note.id %}">{{ note.title }}</a>
+    </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p>Заметок пока нет</p>
+{% endif %}
+
+<a href="{% url 'note_create' %}" class="btn btn-success mb-3">➕ Добавить заметку</a>
+
+<br><br>
+
+{% if page_obj.has_previous %}
+	<a href="{% querystring page=page_obj.previous_page_number %}">← Назад</a>
+{% endif %}
+<span>Стр. {{ page_obj.number }} из {{ page_obj.paginator.num_pages }}</span>
+{% if page_obj.has_next %}
+	<a href="{% querystring page=page_obj.next_page_number %}">Вперёд →</a>
+{% endif %}
+```
+
++Ручная пагинация
+
+```Python
+from django.core.paginator import Paginator
+
+def notes_list(request):
+  qs = filter_notes(Note.objects.all(), request.GET).order_by("-created_at")
+  page_obj = Paginator(qs, 10).get_page(request.GET.get("page"))
+  return render(request, "notes/index.html", {"page_obj": page_obj, "notes": page_obj})
 ```
